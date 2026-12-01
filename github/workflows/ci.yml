@@ -1,0 +1,67 @@
+
+name: ITR_V1 - CI GitHub Actions
+
+on:
+  push:
+    branches:
+      - entrega-final-ci-cd
+  pull_request:
+    branches:
+      - main
+      - entrega-semana-3-docker
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Build and integration test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      COMPOSE_PROJECT_NAME: itr-gha-${{ github.run_id }}-${{ github.run_attempt }}
+      POSTGRES_DB: itr_db
+      POSTGRES_USER: itr_user
+      POSTGRES_PASSWORD: ci_test_password
+      DB_NAME: itr_db
+      DB_USER: itr_user
+      DB_PASSWORD: ci_test_password
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show evaluated commit
+        run: |
+          echo "Commit evaluado:"
+          git rev-parse --short HEAD
+
+      - name: Build Docker images
+        run: |
+          docker compose -f docker-compose.ci.yml \
+            -p "$COMPOSE_PROJECT_NAME" build itr_app db
+
+      - name: Start containers and wait for health
+        run: |
+          docker compose -f docker-compose.ci.yml \
+            -p "$COMPOSE_PROJECT_NAME" up -d --wait db itr_app
+
+      - name: Run database integration test
+        run: |
+          docker compose -f docker-compose.ci.yml \
+            -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps \
+            itr_app python ITR_V1/check_db.py
+
+      - name: Show container status
+        if: always()
+        run: |
+          docker compose -f docker-compose.ci.yml \
+            -p "$COMPOSE_PROJECT_NAME" ps || true
+
+      - name: Clean up containers
+        if: always()
+        run: |
+          docker compose -f docker-compose.ci.yml \
+            -p "$COMPOSE_PROJECT_NAME" down \
+            --volumes --remove-orphans || true
