@@ -1,0 +1,64 @@
+
+version: 2.1
+
+jobs:
+  build-and-integration-test:
+    machine:
+      image: ubuntu-2204:current
+    resource_class: medium
+    environment:
+      COMPOSE_PROJECT_NAME: itr-circleci-${CIRCLE_BUILD_NUM}
+      POSTGRES_DB: itr_db
+      POSTGRES_USER: itr_user
+      POSTGRES_PASSWORD: ci_test_password
+      DB_NAME: itr_db
+      DB_USER: itr_user
+      DB_PASSWORD: ci_test_password
+
+    steps:
+      - checkout
+
+      - run:
+          name: Show evaluated commit
+          command: |
+            echo "Commit evaluado:"
+            git rev-parse --short HEAD
+
+      - run:
+          name: Build Docker images
+          command: |
+            docker compose -f docker-compose.ci.yml \
+              -p "$COMPOSE_PROJECT_NAME" build itr_app db
+
+      - run:
+          name: Start containers and wait for health
+          command: |
+            docker compose -f docker-compose.ci.yml \
+              -p "$COMPOSE_PROJECT_NAME" up -d --wait db itr_app
+
+      - run:
+          name: Run database integration test
+          command: |
+            docker compose -f docker-compose.ci.yml \
+              -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps \
+              itr_app python ITR_V1/check_db.py
+
+      - run:
+          name: Show container status
+          command: |
+            docker compose -f docker-compose.ci.yml \
+              -p "$COMPOSE_PROJECT_NAME" ps
+          when: always
+
+      - run:
+          name: Clean up containers
+          command: |
+            docker compose -f docker-compose.ci.yml \
+              -p "$COMPOSE_PROJECT_NAME" down \
+              --volumes --remove-orphans || true
+          when: always
+
+workflows:
+  itr-v1-ci:
+    jobs:
+      - build-and-integration-test
