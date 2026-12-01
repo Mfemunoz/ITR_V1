@@ -42,6 +42,27 @@ jobs:
               -p "itr-circleci-${CIRCLE_BUILD_NUM}" run --rm --no-deps \
               itr_app python ITR_V1/check_db.py
 
+
+      - run:
+          name: Login to GitHub Container Registry
+          command: |
+            echo "$GHCR_TOKEN" | docker login ghcr.io \
+              -u "$GHCR_USERNAME" --password-stdin
+
+      - run:
+          name: Build application image for GHCR
+          command: |
+            IMAGE="ghcr.io/mfemunoz/itr-v1"
+            docker build -t "$IMAGE:latest" \
+              -t "$IMAGE:${CIRCLE_SHA1}" .
+
+      - run:
+          name: Publish Docker image to GHCR
+          command: |
+            IMAGE="ghcr.io/mfemunoz/itr-v1"
+            docker push "$IMAGE:latest"
+            docker push "$IMAGE:${CIRCLE_SHA1}"
+
       - run:
           name: Show container status
           command: |
