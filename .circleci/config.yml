@@ -7,7 +7,6 @@ jobs:
       image: ubuntu-2204:current
     resource_class: medium
     environment:
-      COMPOSE_PROJECT_NAME: itr-circleci-${CIRCLE_BUILD_NUM}
       POSTGRES_DB: itr_db
       POSTGRES_USER: itr_user
       POSTGRES_PASSWORD: ci_test_password
@@ -28,33 +27,33 @@ jobs:
           name: Build Docker images
           command: |
             docker compose -f docker-compose.ci.yml \
-              -p "$COMPOSE_PROJECT_NAME" build itr_app db
+              -p "itr-circleci-${CIRCLE_BUILD_NUM}" build itr_app db
 
       - run:
           name: Start containers and wait for health
           command: |
             docker compose -f docker-compose.ci.yml \
-              -p "$COMPOSE_PROJECT_NAME" up -d --wait db itr_app
+              -p "itr-circleci-${CIRCLE_BUILD_NUM}" up -d --wait db itr_app
 
       - run:
           name: Run database integration test
           command: |
             docker compose -f docker-compose.ci.yml \
-              -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps \
+              -p "itr-circleci-${CIRCLE_BUILD_NUM}" run --rm --no-deps \
               itr_app python ITR_V1/check_db.py
 
       - run:
           name: Show container status
           command: |
             docker compose -f docker-compose.ci.yml \
-              -p "$COMPOSE_PROJECT_NAME" ps
+              -p "itr-circleci-${CIRCLE_BUILD_NUM}" ps
           when: always
 
       - run:
           name: Clean up containers
           command: |
             docker compose -f docker-compose.ci.yml \
-              -p "$COMPOSE_PROJECT_NAME" down \
+              -p "itr-circleci-${CIRCLE_BUILD_NUM}" down \
               --volumes --remove-orphans || true
           when: always
 
