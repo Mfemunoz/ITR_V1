@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:99.99-imagen-inexistente
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
